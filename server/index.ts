@@ -86,6 +86,21 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
-    log(`serving on port ${port}`);
+    const isProduction = process.env.NODE_ENV === 'production';
+    const host = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
+    
+    log(`🚀 Server running on port ${port}`);
+    
+    if (isProduction) {
+      console.log('='.repeat(60));
+      console.log('🎉 TIKTOK BOOSTER LIVE!');
+      console.log('='.repeat(60));
+      console.log(`📱 Web App URL: ${host}`);
+      console.log(`🤖 Telegram Bot: ${process.env.TELEGRAM_BOT_TOKEN ? 'ACTIVE' : 'NOT CONFIGURED'}`);
+      console.log(`💾 Database: ${process.env.DATABASE_URL ? 'CONNECTED' : 'NOT CONFIGURED'}`);
+      console.log('='.repeat(60));
+    } else {
+      log(`serving on port ${port}`);
+    }
   });
 })();

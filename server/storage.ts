@@ -131,7 +131,9 @@ export class MemStorage implements IStorage {
       this.coinPackages.set(pkg.id, pkg);
     });
     
-    console.log(`Initialized ${packages.length} default coin packages`);
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`Initialized ${packages.length} default coin packages`);
+    }
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -346,7 +348,9 @@ export class MemStorage implements IStorage {
   // Coin package operations
   async getCoinPackages(activeOnly = true): Promise<CoinPackage[]> {
     const allPackages = Array.from(this.coinPackages.values());
-    console.log(`getCoinPackages: Found ${allPackages.length} packages, activeOnly: ${activeOnly}`);
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`getCoinPackages: Found ${allPackages.length} packages, activeOnly: ${activeOnly}`);
+    }
     return activeOnly ? allPackages.filter(pkg => pkg.isActive) : allPackages;
   }
 
