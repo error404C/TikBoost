@@ -25,9 +25,9 @@ Set these in your Render dashboard:
 
 ```
 TELEGRAM_BOT_TOKEN=your_bot_token_here
-DATABASE_URL=your_postgresql_connection_string
+TURSO_DATABASE_URL=libsql://your-database.turso.io
+TURSO_AUTH_TOKEN=your_turso_token_here
 NODE_ENV=production
-PORT=10000
 ```
 
 ### Deploy Steps
