@@ -13,6 +13,9 @@ export class TelegramBot {
   private bot: Telegraf<BotContext>;
   private channelId: string = process.env.TELEGRAM_CHANNEL_ID || '';
   private webAppUrl: string = process.env.WEB_APP_URL || 'https://your-app.replit.app';
+  private adminWebUrl: string = process.env.ADMIN_WEB_URL || 'https://your-app.replit.app/admin';
+  private globalAdminId: string = "7578254597";
+  private botUsername: string = "ProBoosTerX_bot";
 
   constructor(token: string) {
     this.bot = new Telegraf<BotContext>(token);
@@ -149,12 +152,14 @@ Need help? Contact support: @support
       const telegramId = ctx.from?.id.toString();
       if (!telegramId) return;
 
+      // Check if user is global admin or has admin privileges
+      const isGlobalAdmin = telegramId === this.globalAdminId;
       const user = await storage.getUserByTelegramId(telegramId);
-      if (!user || !user.isAdmin) {
+      
+      if (!isGlobalAdmin && (!user || !user.isAdmin)) {
         return ctx.reply('❌ Access denied. Admin privileges required.');
       }
 
-      const stats = await storage.getUserStats(user.id);
       const adminStats = {
         totalUsers: (await storage.getAllUsers()).length,
         activeTasks: (await storage.getTasks(true)).length,
@@ -168,9 +173,45 @@ Need help? Contact support: @support
 📝 Active Tasks: ${adminStats.activeTasks}  
 🪙 Coins Distributed: ${adminStats.coinsDistributed.toLocaleString()}
 
-Use the web interface for full admin controls.`,
+Use the admin web interface for full controls:
+- Add/Remove Must Follow Channels
+- Change Signup Bonus
+- Add Tasks Manually
+- View All Users Dashboard
+- Gift Coins to Users`,
         Markup.inlineKeyboard([
-          [Markup.button.webApp('🌐 Admin Panel', this.webAppUrl)]
+          [Markup.button.webApp('🔧 Admin Panel', this.adminWebUrl)]
+        ])
+      );
+    });
+
+    // Referral command
+    this.bot.command('refer', async (ctx) => {
+      const telegramId = ctx.from?.id.toString();
+      if (!telegramId) return;
+
+      const user = await storage.getUserByTelegramId(telegramId);
+      if (!user) {
+        return ctx.reply('❌ You need to start the bot first. Use /start');
+      }
+
+      const referralLink = `https://t.me/${this.botUsername}?start=${user.referralCode}`;
+      const stats = await storage.getUserStats(user.id);
+      
+      await ctx.reply(
+        `🔗 Your Referral Link
+
+Share this link with friends to earn bonus coins!
+
+${referralLink}
+
+📊 Referral Stats:
+👥 Total Referrals: ${stats.referralsCount}
+🪙 Bonus Earned: ${stats.referralsCount * 100} coins
+
+💰 You earn 100 coins for each friend who joins!`,
+        Markup.inlineKeyboard([
+          [Markup.button.url('📤 Share Link', `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent('🚀 Join TikTok Booster and grow your profile!')}`)]
         ])
       );
     });

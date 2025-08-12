@@ -320,6 +320,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/admin/users", async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.post("/api/admin/gift-coins", async (req, res) => {
+    try {
+      const { userId, amount } = req.body;
+      
+      // Find user by ID or username
+      let user = await storage.getUser(userId);
+      if (!user) {
+        const allUsers = await storage.getAllUsers();
+        user = allUsers.find(u => u.username === userId || u.telegramId === userId);
+      }
+      
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Update user's coin balance
+      const updatedUser = await storage.updateUser(user.id, {
+        coinBalance: user.coinBalance + amount
+      });
+
+      res.json({ message: "Coins gifted successfully", user: updatedUser });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
   // Coin package routes
   app.get("/api/coin-packages", async (req, res) => {
     try {

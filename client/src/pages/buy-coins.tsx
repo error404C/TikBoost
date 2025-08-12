@@ -210,6 +210,10 @@ export function BuyCoins({ user }: BuyCoinsProps) {
       <div className="text-center space-y-2">
         <h1 className="text-2xl font-bold text-white">Buy Coins</h1>
         <p className="text-gray-400">Purchase coins to boost your TikTok profile</p>
+        <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 mt-4">
+          <p className="text-sm text-primary font-medium">💳 Payment via Opay</p>
+          <p className="text-xs text-gray-400">Account: 7025991844 - Destiny scoot eghaghe</p>
+        </div>
       </div>
 
       {/* Available Packages */}

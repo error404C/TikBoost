@@ -15,16 +15,17 @@ import { BuyCoins } from "@/pages/buy-coins";
 import { BoostProfile } from "@/pages/boost-profile";
 import { Referrals } from "@/pages/referrals";
 import { Admin } from "@/pages/admin";
+import { AdminPanel } from "@/pages/admin-panel";
 import NotFound from "@/pages/not-found";
 
 // Mock user data - In real implementation, this would come from Telegram Bot API
 const mockUser = {
   id: "user123",
-  telegramId: "123456789",
-  username: "@testuser",
+  telegramId: "7578254597", // Global admin ID
+  username: "@admin",
   coinBalance: 1250,
   hasCompletedFirstPurchase: true,
-  referralCode: "USER123",
+  referralCode: "ADMIN123",
   isAdmin: true, // Set to true to show admin functionality
 };
 
@@ -71,32 +72,39 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <div className="min-h-screen bg-dark text-white font-inter overflow-x-hidden">
-          <AppHeader coinBalance={mockUser.coinBalance} />
-          
-          {activeTab !== "admin" && (
-            <MainNavigation activeTab={activeTab} onTabChange={handleTabChange} />
-          )}
+        <Switch>
+          <Route path="/admin">
+            <AdminPanel user={mockUser} />
+          </Route>
+          <Route>
+            <div className="min-h-screen bg-dark text-white font-inter overflow-x-hidden">
+              <AppHeader coinBalance={mockUser.coinBalance} />
+              
+              {activeTab !== "admin" && (
+                <MainNavigation activeTab={activeTab} onTabChange={handleTabChange} />
+              )}
 
-          <main className="min-h-screen pb-20">
-            {renderContent()}
-          </main>
+              <main className="min-h-screen pb-20">
+                {renderContent()}
+              </main>
 
-          <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
+              <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
 
-          {/* Admin Toggle Button */}
-          {showAdmin && mockUser.isAdmin && (
-            <Button
-              onClick={handleAdminToggle}
-              className="fixed top-20 right-4 bg-red-600 hover:bg-red-700 text-white p-3 rounded-full shadow-lg transition-colors z-40"
-              data-testid="admin-toggle-button"
-            >
-              <Settings className="w-5 h-5" />
-            </Button>
-          )}
+              {/* Admin Toggle Button */}
+              {showAdmin && mockUser.isAdmin && (
+                <Button
+                  onClick={handleAdminToggle}
+                  className="fixed top-20 right-4 bg-red-600 hover:bg-red-700 text-white p-3 rounded-full shadow-lg transition-colors z-40"
+                  data-testid="admin-toggle-button"
+                >
+                  <Settings className="w-5 h-5" />
+                </Button>
+              )}
 
-          <Toaster />
-        </div>
+              <Toaster />
+            </div>
+          </Route>
+        </Switch>
       </TooltipProvider>
     </QueryClientProvider>
   );
