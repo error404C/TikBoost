@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Task, type InsertTask, type Purchase, type InsertPurchase, type Referral, type AdminSettings, type InsertAdminSettings, type Activity, type TaskCompletion } from "@shared/schema";
+import { type User, type InsertUser, type Task, type InsertTask, type Purchase, type InsertPurchase, type Referral, type AdminSettings, type InsertAdminSettings, type Activity, type TaskCompletion, type CoinPackage, type InsertCoinPackage, type CoinPurchase, type InsertCoinPurchase } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -39,6 +39,19 @@ export interface IStorage {
   getActivities(userId: string, limit?: number): Promise<Activity[]>;
   createActivity(userId: string, type: string, description: string, coinChange: number): Promise<Activity>;
 
+  // Coin package operations
+  getCoinPackages(activeOnly?: boolean): Promise<CoinPackage[]>;
+  getCoinPackage(id: string): Promise<CoinPackage | undefined>;
+  createCoinPackage(coinPackage: InsertCoinPackage): Promise<CoinPackage>;
+  updateCoinPackage(id: string, updates: Partial<CoinPackage>): Promise<CoinPackage | undefined>;
+  deleteCoinPackage(id: string): Promise<boolean>;
+
+  // Coin purchase operations
+  getCoinPurchases(userId?: string, status?: string): Promise<CoinPurchase[]>;
+  getCoinPurchase(id: string): Promise<CoinPurchase | undefined>;
+  createCoinPurchase(purchase: InsertCoinPurchase): Promise<CoinPurchase>;
+  updateCoinPurchase(id: string, updates: Partial<CoinPurchase>): Promise<CoinPurchase | undefined>;
+
   // Stats
   getUserStats(userId: string): Promise<{
     totalEarned: number;
@@ -55,6 +68,8 @@ export class MemStorage implements IStorage {
   private purchases: Map<string, Purchase> = new Map();
   private referrals: Map<string, Referral> = new Map();
   private activities: Map<string, Activity> = new Map();
+  private coinPackages: Map<string, CoinPackage> = new Map();
+  private coinPurchases: Map<string, CoinPurchase> = new Map();
   private adminSettings: AdminSettings;
 
   constructor() {
@@ -67,6 +82,56 @@ export class MemStorage implements IStorage {
       likeReward: 30,
       updatedAt: new Date(),
     };
+
+    // Initialize default coin packages
+    this.initializeDefaultPackages();
+  }
+
+  private initializeDefaultPackages() {
+    const packages = [
+      {
+        id: "starter",
+        name: "Starter Pack",
+        coins: 500,
+        price: 500,
+        isActive: true,
+        createdAt: new Date(),
+        createdBy: "system",
+      },
+      {
+        id: "popular",
+        name: "Popular Pack",
+        coins: 1200,
+        price: 1000,
+        isActive: true,
+        createdAt: new Date(),
+        createdBy: "system",
+      },
+      {
+        id: "premium",
+        name: "Premium Pack",
+        coins: 2500,
+        price: 2000,
+        isActive: true,
+        createdAt: new Date(),
+        createdBy: "system",
+      },
+      {
+        id: "mega",
+        name: "Mega Pack",
+        coins: 5500,
+        price: 4000,
+        isActive: true,
+        createdAt: new Date(),
+        createdBy: "system",
+      },
+    ];
+
+    packages.forEach(pkg => {
+      this.coinPackages.set(pkg.id, pkg);
+    });
+    
+    console.log(`Initialized ${packages.length} default coin packages`);
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -86,6 +151,10 @@ export class MemStorage implements IStorage {
     const user: User = {
       ...insertUser,
       id,
+      coinBalance: insertUser.coinBalance ?? 0,
+      hasCompletedFirstPurchase: insertUser.hasCompletedFirstPurchase ?? false,
+      referredBy: insertUser.referredBy ?? null,
+      isAdmin: insertUser.isAdmin ?? false,
       joinedAt: new Date(),
     };
     this.users.set(id, user);
@@ -119,6 +188,8 @@ export class MemStorage implements IStorage {
     const task: Task = {
       ...insertTask,
       id,
+      completionsRequired: insertTask.completionsRequired ?? 10,
+      createdBy: insertTask.createdBy ?? null,
       currentCompletions: 0,
       isActive: true,
       createdAt: new Date(),
@@ -270,6 +341,85 @@ export class MemStorage implements IStorage {
       likesReceived,
       referralsCount,
     };
+  }
+
+  // Coin package operations
+  async getCoinPackages(activeOnly = true): Promise<CoinPackage[]> {
+    const allPackages = Array.from(this.coinPackages.values());
+    console.log(`getCoinPackages: Found ${allPackages.length} packages, activeOnly: ${activeOnly}`);
+    return activeOnly ? allPackages.filter(pkg => pkg.isActive) : allPackages;
+  }
+
+  async getCoinPackage(id: string): Promise<CoinPackage | undefined> {
+    return this.coinPackages.get(id);
+  }
+
+  async createCoinPackage(insertPackage: InsertCoinPackage): Promise<CoinPackage> {
+    const id = randomUUID();
+    const coinPackage: CoinPackage = {
+      ...insertPackage,
+      id,
+      createdBy: insertPackage.createdBy ?? null,
+      isActive: true,
+      createdAt: new Date(),
+    };
+    this.coinPackages.set(id, coinPackage);
+    return coinPackage;
+  }
+
+  async updateCoinPackage(id: string, updates: Partial<CoinPackage>): Promise<CoinPackage | undefined> {
+    const coinPackage = this.coinPackages.get(id);
+    if (!coinPackage) return undefined;
+    
+    const updatedPackage = { ...coinPackage, ...updates };
+    this.coinPackages.set(id, updatedPackage);
+    return updatedPackage;
+  }
+
+  async deleteCoinPackage(id: string): Promise<boolean> {
+    return this.coinPackages.delete(id);
+  }
+
+  // Coin purchase operations
+  async getCoinPurchases(userId?: string, status?: string): Promise<CoinPurchase[]> {
+    let purchases = Array.from(this.coinPurchases.values());
+    
+    if (userId) {
+      purchases = purchases.filter(purchase => purchase.userId === userId);
+    }
+    
+    if (status) {
+      purchases = purchases.filter(purchase => purchase.status === status);
+    }
+    
+    return purchases.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getCoinPurchase(id: string): Promise<CoinPurchase | undefined> {
+    return this.coinPurchases.get(id);
+  }
+
+  async createCoinPurchase(insertPurchase: InsertCoinPurchase): Promise<CoinPurchase> {
+    const id = randomUUID();
+    const purchase: CoinPurchase = {
+      ...insertPurchase,
+      id,
+      status: "pending",
+      createdAt: new Date(),
+      confirmedAt: null,
+      confirmedBy: null,
+    };
+    this.coinPurchases.set(id, purchase);
+    return purchase;
+  }
+
+  async updateCoinPurchase(id: string, updates: Partial<CoinPurchase>): Promise<CoinPurchase | undefined> {
+    const purchase = this.coinPurchases.get(id);
+    if (!purchase) return undefined;
+    
+    const updatedPurchase = { ...purchase, ...updates };
+    this.coinPurchases.set(id, updatedPurchase);
+    return updatedPurchase;
   }
 }
 

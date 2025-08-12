@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertTaskSchema, insertPurchaseSchema, insertAdminSettingsSchema } from "@shared/schema";
+import { insertUserSchema, insertTaskSchema, insertPurchaseSchema, insertAdminSettingsSchema, insertCoinPackageSchema, insertCoinPurchaseSchema } from "@shared/schema";
 import { z } from "zod";
 import { authenticateWebApp, requireAdmin, getCurrentUser } from "./auth";
 import type { AuthenticatedRequest } from "./auth";
@@ -315,6 +315,170 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const tasks = await storage.getTasks(false);
       res.json(tasks);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Coin package routes
+  app.get("/api/coin-packages", async (req, res) => {
+    try {
+      const packages = await storage.getCoinPackages(true); // Only active packages
+      res.json(packages);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.post("/api/coin-packages", authenticateWebApp, requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const packageData = insertCoinPackageSchema.parse(req.body);
+      const coinPackage = await storage.createCoinPackage({
+        ...packageData,
+        createdBy: req.user.id,
+      });
+      res.json(coinPackage);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid package data" });
+    }
+  });
+
+  app.put("/api/coin-packages/:id", authenticateWebApp, requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const updates = req.body;
+      const coinPackage = await storage.updateCoinPackage(req.params.id, updates);
+      if (!coinPackage) {
+        return res.status(404).json({ message: "Package not found" });
+      }
+      res.json(coinPackage);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid package data" });
+    }
+  });
+
+  app.delete("/api/coin-packages/:id", authenticateWebApp, requireAdmin, async (req, res) => {
+    try {
+      const deleted = await storage.deleteCoinPackage(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Package not found" });
+      }
+      res.json({ message: "Package deleted successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Coin purchase routes
+  app.get("/api/coin-purchases", authenticateWebApp, async (req: AuthenticatedRequest, res) => {
+    try {
+      const purchases = await storage.getCoinPurchases(req.user.id);
+      res.json(purchases);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.post("/api/coin-purchases", authenticateWebApp, async (req: AuthenticatedRequest, res) => {
+    try {
+      const purchaseData = insertCoinPurchaseSchema.parse(req.body);
+      
+      // Get package details to set coins and price
+      const coinPackage = await storage.getCoinPackage(purchaseData.packageId);
+      if (!coinPackage || !coinPackage.isActive) {
+        return res.status(400).json({ message: "Invalid or inactive package" });
+      }
+      
+      const purchase = await storage.createCoinPurchase({
+        ...purchaseData,
+        userId: req.user.id,
+        coins: coinPackage.coins,
+        price: coinPackage.price,
+      });
+      
+      res.json(purchase);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid purchase data" });
+    }
+  });
+
+  // Admin routes for managing coin purchases
+  app.get("/api/admin/coin-purchases", authenticateWebApp, requireAdmin, async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const purchases = await storage.getCoinPurchases(undefined, status);
+      res.json(purchases);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/admin/coin-purchases/:id/confirm", authenticateWebApp, requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const purchase = await storage.getCoinPurchase(req.params.id);
+      if (!purchase) {
+        return res.status(404).json({ message: "Purchase not found" });
+      }
+
+      if (purchase.status !== "pending") {
+        return res.status(400).json({ message: "Purchase is not pending" });
+      }
+
+      // Update purchase status
+      const updatedPurchase = await storage.updateCoinPurchase(req.params.id, {
+        status: "confirmed",
+        confirmedAt: new Date(),
+        confirmedBy: req.user.id,
+      });
+
+      // Add coins to user balance
+      const user = await storage.getUser(purchase.userId);
+      if (user) {
+        await storage.updateUser(user.id, {
+          coinBalance: user.coinBalance + purchase.coins,
+        });
+
+        // Create activity record
+        await storage.createActivity(
+          user.id,
+          "purchase",
+          `Coin purchase confirmed - ${purchase.coins} coins`,
+          purchase.coins
+        );
+      }
+
+      res.json(updatedPurchase);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.put("/api/admin/coin-purchases/:id/reject", authenticateWebApp, requireAdmin, async (req: AuthenticatedRequest, res) => {
+    try {
+      const purchase = await storage.getCoinPurchase(req.params.id);
+      if (!purchase) {
+        return res.status(404).json({ message: "Purchase not found" });
+      }
+
+      if (purchase.status !== "pending") {
+        return res.status(400).json({ message: "Purchase is not pending" });
+      }
+
+      const updatedPurchase = await storage.updateCoinPurchase(req.params.id, {
+        status: "rejected",
+        confirmedAt: new Date(),
+        confirmedBy: req.user.id,
+      });
+
+      res.json(updatedPurchase);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  app.get("/api/admin/coin-packages", authenticateWebApp, requireAdmin, async (req, res) => {
+    try {
+      const packages = await storage.getCoinPackages(false); // All packages including inactive
+      res.json(packages);
     } catch (error) {
       res.status(500).json({ message: "Server error" });
     }

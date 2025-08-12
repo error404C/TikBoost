@@ -300,4 +300,60 @@ You need to refer 5 people to continue using advanced features.`
   public getBot() {
     return this.bot;
   }
+
+  // Notification methods for coin purchases
+  public async notifyAdminNewPurchase(purchaseData: any) {
+    const adminUsers = await storage.getAllUsers();
+    const admins = adminUsers.filter(user => user.isAdmin);
+    
+    const message = `🛒 NEW COIN PURCHASE ALERT!
+
+👤 User: ${purchaseData.username}
+💰 Amount: ${purchaseData.coins.toLocaleString()} coins
+💵 Price: ₦${purchaseData.price.toLocaleString()}
+👨‍💼 Sender: ${purchaseData.senderName}
+📅 Date: ${new Date().toLocaleString()}
+
+Please verify the payment and confirm the purchase.`;
+
+    for (const admin of admins) {
+      try {
+        await this.bot.telegram.sendMessage(admin.telegramId, message);
+      } catch (error) {
+        console.error(`Failed to notify admin ${admin.telegramId}:`, error);
+      }
+    }
+  }
+
+  public async notifyUserPurchaseConfirmed(telegramId: string, coins: number) {
+    try {
+      await this.bot.telegram.sendMessage(
+        telegramId,
+        `✅ PAYMENT CONFIRMED!
+
+Your coin purchase has been confirmed!
+💰 ${coins.toLocaleString()} coins have been added to your account.
+
+Thank you for your purchase! 🎉`
+      );
+    } catch (error) {
+      console.error(`Failed to notify user ${telegramId}:`, error);
+    }
+  }
+
+  public async notifyUserPurchaseRejected(telegramId: string, reason?: string) {
+    try {
+      await this.bot.telegram.sendMessage(
+        telegramId,
+        `❌ PAYMENT REJECTED
+
+Unfortunately, your coin purchase could not be confirmed.
+${reason ? `Reason: ${reason}` : ''}
+
+Please contact support if you believe this is an error.`
+      );
+    } catch (error) {
+      console.error(`Failed to notify user ${telegramId}:`, error);
+    }
+  }
 }

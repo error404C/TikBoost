@@ -1,4 +1,4 @@
-import { Home, ListTodo, Rocket, Share } from "lucide-react";
+import { Home, ListTodo, Rocket, Share, CreditCard } from "lucide-react";
 
 interface MainNavigationProps {
   activeTab: string;
@@ -9,6 +9,7 @@ export function MainNavigation({ activeTab, onTabChange }: MainNavigationProps) 
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: Home },
     { id: "earn", label: "Earn Coins", icon: ListTodo },
+    { id: "buy", label: "Buy Coins", icon: CreditCard },
     { id: "boost", label: "Boost Profile", icon: Rocket },
     { id: "referrals", label: "Referrals", icon: Share },
   ];

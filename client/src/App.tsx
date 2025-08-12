@@ -11,6 +11,7 @@ import { MainNavigation } from "@/components/main-navigation";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { Dashboard } from "@/pages/dashboard";
 import { EarnCoins } from "@/pages/earn-coins";
+import { BuyCoins } from "@/pages/buy-coins";
 import { BoostProfile } from "@/pages/boost-profile";
 import { Referrals } from "@/pages/referrals";
 import { Admin } from "@/pages/admin";
@@ -54,6 +55,8 @@ function App() {
         return <Dashboard user={mockUser} />;
       case "earn":
         return <EarnCoins user={mockUser} />;
+      case "buy":
+        return <BuyCoins user={mockUser} />;
       case "boost":
         return <BoostProfile user={mockUser} />;
       case "referrals":

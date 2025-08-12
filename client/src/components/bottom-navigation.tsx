@@ -1,4 +1,4 @@
-import { Home, ListTodo, Rocket, Share } from "lucide-react";
+import { Home, ListTodo, Rocket, Share, CreditCard } from "lucide-react";
 
 interface BottomNavigationProps {
   activeTab: string;
@@ -9,13 +9,14 @@ export function BottomNavigation({ activeTab, onTabChange }: BottomNavigationPro
   const tabs = [
     { id: "dashboard", label: "Home", icon: Home },
     { id: "earn", label: "Earn", icon: ListTodo },
+    { id: "buy", label: "Buy", icon: CreditCard },
     { id: "boost", label: "Boost", icon: Rocket },
     { id: "referrals", label: "Refer", icon: Share },
   ];
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-surface/95 backdrop-blur-lg border-t border-surface-light md:hidden z-40">
-      <div className="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-5 gap-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

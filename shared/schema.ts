@@ -10,7 +10,7 @@ export const users = pgTable("users", {
   coinBalance: integer("coin_balance").notNull().default(0),
   hasCompletedFirstPurchase: boolean("has_completed_first_purchase").notNull().default(false),
   referralCode: text("referral_code").notNull().unique(),
-  referredBy: text("referred_by").references(() => users.referralCode),
+  referredBy: text("referred_by"),
   joinedAt: timestamp("joined_at").notNull().defaultNow(),
   isAdmin: boolean("is_admin").notNull().default(false),
 });
@@ -72,6 +72,29 @@ export const activities = pgTable("activities", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const coinPackages = pgTable("coin_packages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // e.g., "Starter Pack"
+  coins: integer("coins").notNull(), // amount of coins
+  price: integer("price").notNull(), // price in naira
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  createdBy: text("created_by"), // admin user ID
+});
+
+export const coinPurchases = pgTable("coin_purchases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: text("user_id").notNull().references(() => users.id),
+  packageId: text("package_id").notNull().references(() => coinPackages.id),
+  coins: integer("coins").notNull(), // coins to be credited
+  price: integer("price").notNull(), // amount paid in naira
+  senderName: text("sender_name").notNull(), // name of person who sent payment
+  status: text("status").notNull().default("pending"), // pending, confirmed, rejected
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  confirmedAt: timestamp("confirmed_at"),
+  confirmedBy: text("confirmed_by"), // admin user ID who confirmed
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -97,6 +120,20 @@ export const insertAdminSettingsSchema = createInsertSchema(adminSettings).omit(
   updatedAt: true,
 });
 
+export const insertCoinPackageSchema = createInsertSchema(coinPackages).omit({
+  id: true,
+  createdAt: true,
+  isActive: true,
+});
+
+export const insertCoinPurchaseSchema = createInsertSchema(coinPurchases).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+  confirmedAt: true,
+  confirmedBy: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -109,3 +146,7 @@ export type AdminSettings = typeof adminSettings.$inferSelect;
 export type InsertAdminSettings = z.infer<typeof insertAdminSettingsSchema>;
 export type Activity = typeof activities.$inferSelect;
 export type TaskCompletion = typeof taskCompletions.$inferSelect;
+export type CoinPackage = typeof coinPackages.$inferSelect;
+export type InsertCoinPackage = z.infer<typeof insertCoinPackageSchema>;
+export type CoinPurchase = typeof coinPurchases.$inferSelect;
+export type InsertCoinPurchase = z.infer<typeof insertCoinPurchaseSchema>;

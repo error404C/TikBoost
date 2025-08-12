@@ -41,6 +41,7 @@ app.use((req, res, next) => {
   const server = await registerRoutes(app);
 
   // Initialize Telegram Bot if token is provided
+  let telegramBot: TelegramBot | null = null;
   if (process.env.TELEGRAM_BOT_TOKEN) {
     try {
       log('Starting Telegram bot...');
