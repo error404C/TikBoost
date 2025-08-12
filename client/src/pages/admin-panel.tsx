@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { api } from "@/lib/api";
-import { Trash2, Gift, Users, Settings, Plus, DollarSign } from "lucide-react";
+import { Trash2, Gift, Users, Settings, Plus, DollarSign, CreditCard, CheckCircle, XCircle, Clock } from "lucide-react";
 
 interface AdminPanelProps {
   user: any;
@@ -47,6 +47,10 @@ export function AdminPanel({ user }: AdminPanelProps) {
 
   const { data: coinPackages } = useQuery({
     queryKey: ["/api/coin-packages"],
+  });
+
+  const { data: paymentNotifications = [] } = useQuery({
+    queryKey: ["/api/admin/payments"],
   });
 
   // Mutations
@@ -90,6 +94,24 @@ export function AdminPanel({ user }: AdminPanelProps) {
       setGiftUserId("");
       setGiftAmount(100);
       toast({ title: "Coins Gifted", description: "Coins sent successfully!" });
+    },
+  });
+
+  const updatePaymentMutation = useMutation({
+    mutationFn: async ({ id, status, coins }: { id: string; status: string; coins?: number }) => {
+      const response = await fetch(`/api/admin/payments/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, coins }),
+      });
+      if (!response.ok) throw new Error('Failed to update payment');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      toast({ title: "Payment Updated", description: "Payment status updated successfully!" });
     },
   });
 
@@ -292,6 +314,71 @@ export function AdminPanel({ user }: AdminPanelProps) {
     </div>
   );
 
+  const renderPayments = () => (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment Notifications</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {paymentNotifications.length === 0 ? (
+              <p className="text-muted-foreground text-center py-4">No pending payments</p>
+            ) : (
+              paymentNotifications.map((payment: any) => (
+                <div key={payment.id} className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex-1">
+                    <div className="font-medium">
+                      {payment.coins.toLocaleString()} coins - ₦{payment.price.toLocaleString()}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      From: {payment.senderName} | {new Date(payment.createdAt).toLocaleDateString()}
+                    </div>
+                    <div className="flex items-center gap-1 mt-1">
+                      {payment.status === 'pending' && <Clock className="w-3 h-3 text-yellow-500" />}
+                      {payment.status === 'confirmed' && <CheckCircle className="w-3 h-3 text-green-500" />}
+                      {payment.status === 'rejected' && <XCircle className="w-3 h-3 text-red-500" />}
+                      <span className="text-xs capitalize">{payment.status}</span>
+                    </div>
+                  </div>
+                  {payment.status === 'pending' && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => updatePaymentMutation.mutate({ 
+                          id: payment.id, 
+                          status: 'confirmed', 
+                          coins: payment.coins 
+                        })}
+                        disabled={updatePaymentMutation.isPending}
+                      >
+                        <CheckCircle className="w-4 h-4 mr-1" />
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => updatePaymentMutation.mutate({ 
+                          id: payment.id, 
+                          status: 'rejected' 
+                        })}
+                        disabled={updatePaymentMutation.isPending}
+                      >
+                        <XCircle className="w-4 h-4 mr-1" />
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+
   const renderUsers = () => (
     <div className="space-y-6">
       <Card>
@@ -357,6 +444,7 @@ export function AdminPanel({ user }: AdminPanelProps) {
 
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: Settings },
+    { id: "payments", label: "Payments", icon: CreditCard },
     { id: "settings", label: "Settings", icon: Settings },
     { id: "tasks", label: "Tasks", icon: Plus },
     { id: "users", label: "Users", icon: Users },
@@ -392,6 +480,7 @@ export function AdminPanel({ user }: AdminPanelProps) {
 
         <div>
           {activeTab === "dashboard" && renderDashboard()}
+          {activeTab === "payments" && renderPayments()}
           {activeTab === "settings" && renderSettings()}
           {activeTab === "tasks" && renderTasks()}
           {activeTab === "users" && renderUsers()}

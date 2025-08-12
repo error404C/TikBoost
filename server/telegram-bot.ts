@@ -12,16 +12,28 @@ interface BotContext extends Context {
 export class TelegramBot {
   private bot: Telegraf<BotContext>;
   private channelId: string = process.env.TELEGRAM_CHANNEL_ID || '';
-  private webAppUrl: string = process.env.WEB_APP_URL || 'https://your-app.replit.app';
-  private adminWebUrl: string = process.env.ADMIN_WEB_URL || 'https://your-app.replit.app/admin';
+  private webAppUrl: string;
+  private adminWebUrl: string;
   private globalAdminId: string = "7578254597";
   private botUsername: string = "ProBoosTerX_bot";
 
   constructor(token: string) {
     this.bot = new Telegraf<BotContext>(token);
+    this.webAppUrl = process.env.WEB_APP_URL || 'https://your-app.replit.app';
+    this.adminWebUrl = process.env.ADMIN_WEB_URL || 'https://your-app.replit.app/admin';
     this.setupMiddleware();
     this.setupCommands();
     this.setupCallbacks();
+  }
+
+  setWebAppURL(url: string) {
+    this.webAppUrl = url;
+    console.log(`📱 Main Web App URL set to: ${url}`);
+  }
+
+  setAdminWebURL(url: string) {
+    this.adminWebUrl = url;
+    console.log(`🔧 Admin Web URL set to: ${url}`);
   }
 
   private setupMiddleware() {

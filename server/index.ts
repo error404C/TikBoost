@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { TelegramBot } from "./telegram-bot";
+import { URLConfig } from "./url-config";
 
 const app = express();
 app.use(express.json());
@@ -40,12 +41,19 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
+  // Initialize URL Configuration
+  const urlConfig = new URLConfig();
+  
   // Initialize Telegram Bot if token is provided
   let telegramBot: TelegramBot | null = null;
   if (process.env.TELEGRAM_BOT_TOKEN) {
     try {
       log('Starting Telegram bot...');
-      const telegramBot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN);
+      telegramBot = new TelegramBot(process.env.TELEGRAM_BOT_TOKEN);
+      
+      // Auto-configure bot URLs
+      urlConfig.updateTelegramBotURLs(telegramBot);
+      
       telegramBot.start().catch((err) => {
         console.error('Bot start error:', err);
         log('Bot initialization failed, continuing without bot');
@@ -88,6 +96,15 @@ app.use((req, res, next) => {
   }, () => {
     const isProduction = process.env.NODE_ENV === 'production';
     const host = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
+    
+    // Display deployment URLs
+    log('🚀 Server running on port ' + port);
+    if (isProduction) {
+      console.log('\n🌐 DEPLOYMENT URLS:');
+      console.log(`   Main App: ${urlConfig.getMainURL()}`);
+      console.log(`   Admin Panel: ${urlConfig.getAdminURL()}`);
+      console.log('\n✅ URLs automatically configured in Telegram bot');
+    }
     
     log(`🚀 Server running on port ${port}`);
     

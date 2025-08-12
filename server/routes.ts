@@ -293,7 +293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const users = await storage.getAllUsers();
       const tasks = await storage.getTasks(false);
-      const allPurchases = await storage.getPurchases();
+      const allPurchases = await storage.getCoinPurchases();
 
       const totalUsers = users.length;
       const activeTasks = tasks.filter(task => task.isActive).length;
@@ -350,6 +350,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json({ message: "Coins gifted successfully", user: updatedUser });
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Get payment notifications for admin panel
+  app.get("/api/admin/payments", async (req, res) => {
+    try {
+      const purchases = await storage.getCoinPurchases();
+      res.json(purchases);
+    } catch (error) {
+      res.status(500).json({ message: "Server error" });
+    }
+  });
+
+  // Update payment status (approve/reject)
+  app.put("/api/admin/payments/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, coins } = req.body;
+      
+      const updatedPurchase = await storage.updateCoinPurchase(id, { 
+        status, 
+        confirmedAt: status === 'confirmed' ? new Date() : null,
+        confirmedBy: status === 'confirmed' ? 'admin' : null 
+      });
+      
+      if (!updatedPurchase) {
+        return res.status(404).json({ message: "Purchase not found" });
+      }
+      
+      // If approved, add coins to user's balance
+      if (status === 'confirmed' && coins) {
+        const user = await storage.getUser(updatedPurchase.userId);
+        if (user) {
+          await storage.updateUser(user.id, {
+            coinBalance: user.coinBalance + coins
+          });
+          
+          // Create activity record
+          await storage.createActivity(
+            user.id,
+            'purchase_confirmed',
+            `Coin purchase confirmed: ${coins} coins`,
+            coins
+          );
+        }
+      }
+      
+      res.json({ message: "Payment status updated", purchase: updatedPurchase });
     } catch (error) {
       res.status(500).json({ message: "Server error" });
     }
